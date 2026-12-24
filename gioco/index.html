@@ -35,7 +35,7 @@
    ZA DEMOLITION — versione web (porting dal progetto GDevelop r.00)
    Risoluzione logica 720x1280 (verticale), scalata alla finestra.
    ===================================================================== */
-const VERSION = "Ver. B.9.17 web";
+const VERSION = "Ver. B.10.0 web";
 const W = 720, H = 1280;
 const FONT = '"Arial Black","Segoe UI Black","Helvetica Neue",Impact,sans-serif';
 const YELLOW = "#FFE600";
@@ -46,7 +46,10 @@ const FLOOR_H = 196;           // altezza di un piano del palazzo
 const BUILD_X = 216, BUILD_W = 270;
 const BALC_X = [129, 428];     // x balcone lato sinistro / destro
 const BALC_W = 144, BALC_H = 58;
-const GROUND_Y = 1100;         // base dell'escavatore
+const GROUND_Y = 1100;
+// ---------- EDIZIONE DI NATALE (B.10.0): attiva da sola dal 1° dicembre al 6 gennaio; ?natale=1 la forza, ?natale=0 la spegne
+const XMAS = (()=>{ try{ const q = new URLSearchParams(location.search).get("natale"); if (q === "1") return true; if (q === "0") return false; }catch(e){}
+  const d = new Date(), m = d.getMonth() + 1, g = d.getDate(); return m === 12 || (m === 1 && g <= 6); })();         // base dell'escavatore
 const ROW_MIN = 1000, ROW_MAX = 1100; // fascia "alla quota dell'escavatore"
 const PLAYER_LEFT_X = -67;     // bordo sinistro escavatore a sinistra
 const PLAYER_RIGHT_X = 772;    // bordo destro escavatore a destra
@@ -216,6 +219,9 @@ const I18N = {
   it_hammer:    ["MARTELLO TURBO!","TURBO HAMMER!","TURBO-HAMMER!","MARTEAU TURBO !","¡MARTILLO TURBO!"],
   it_coffee:    ["CAFFÈ! TEMPO FERMO","COFFEE! TIME FROZEN","KAFFEE! ZEIT STEHT","CAFÉ ! TEMPS FIGÉ","¡CAFÉ! TIEMPO PARADO"],
   upd_title:    ["AGGIORNAMENTO · NUOVE FUNZIONALITÀ","UPDATE · NEW FEATURES","UPDATE · NEUE FUNKTIONEN","MISE À JOUR · NOUVEAUTÉS","ACTUALIZACIÓN · NOVEDADES"],
+  it_gift:      ["🎁 REGALO!","🎁 GIFT!","🎁 GESCHENK!","🎁 CADEAU !","🎁 ¡REGALO!"],
+  xmas_title:   ["🎄 BUON NATALE · EDIZIONE DI NATALE","🎄 MERRY CHRISTMAS · CHRISTMAS EDITION","🎄 FROHE WEIHNACHTEN · WEIHNACHTSEDITION","🎄 JOYEUX NOËL · ÉDITION DE NOËL","🎄 FELIZ NAVIDAD · EDICIÓN NAVIDEÑA"],
+  xmas_badge:   ["🎄 EDIZIONE DI NATALE","🎄 CHRISTMAS EDITION","🎄 WEIHNACHTSEDITION","🎄 ÉDITION DE NOËL","🎄 EDICIÓN NAVIDEÑA"],
   it_life:      ["VITA EXTRA!","EXTRA LIFE!","EXTRALEBEN!","VIE EN PLUS !","¡VIDA EXTRA!"],
   revived:      ["RIPARTI! ❤️ -1","BACK IN! ❤️ -1","WEITER! ❤️ -1","ÇA REPART ! ❤️ -1","¡SIGUES! ❤️ -1"],
   it_gold:      ["MATTONE D'ORO +{0}","GOLD BRICK +{0}","GOLDZIEGEL +{0}","BRIQUE D'OR +{0}","¡LADRILLO DE ORO +{0}!"],
@@ -633,7 +639,8 @@ function balconySprite(r, slab){
   const w = r.bw + BAL_PX*2, h = BAL_PT + BAL_PB, bx = balX(r);
   const raw = document.createElement("canvas"); raw.width = w*RS; raw.height = h*RS;
   const keep = ctx; ctx = raw.getContext("2d");
-  try{ ctx.scale(RS, RS); ctx.translate(BAL_PX - bx, BAL_PT); drawBalconyRaw(r, 0, slab); } finally { ctx = keep; }
+  try{ ctx.scale(RS, RS); ctx.translate(BAL_PX - bx, BAL_PT); drawBalconyRaw(r, 0, slab);
+    if (XMAS){ drawSnowCap(bx - 3, -9, r.bw + 6, 11, r.bw + (r.side|0)); drawSnowCap(bx - 2, 22, r.bw + 4, 9, r.bw*0.37); } } finally { ctx = keep; }
   const out = document.createElement("canvas"); out.width = raw.width; out.height = raw.height; const o = out.getContext("2d");
   const k = 3*RS; for (const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[-.7,-.7],[.7,-.7],[-.7,.7],[.7,.7]]) o.drawImage(raw, dx*k, dy*k);
   o.globalCompositeOperation = "source-in"; o.fillStyle = "#1c130b"; o.fillRect(0, 0, out.width, out.height);
@@ -644,6 +651,7 @@ function drawBalconyRow(r, by, slab){
   const s = balconySprite(r, slab), bx = balX(r);
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowOffsetX = 4; ctx.shadowOffsetY = 9; ctx.shadowBlur = 10;
   ctx.drawImage(s.cv, bx - BAL_PX, by - BAL_PT, s.w, s.h); ctx.restore();
+  if (XMAS) drawXmasLights(bx + 4, by + 3, r.bw - 8, performance.now()/1000, (r.bw|0) % 5);
 }
 function drawBalconyRaw(r, by, slab){
   const bx = balX(r);
@@ -654,6 +662,45 @@ function drawBalconyRaw(r, by, slab){
   if (r.deco.ivy) drawIvy(bx, by, r.deco.ivy);
   if (r.deco.box && r.rail !== "vetro") drawFlowerBox(bx + r.bw/2, by, r.deco.box, r.bw);
   if (r.deco.laundry) drawLaundry(bx, by, r.bw, r.deco.laundry);
+}
+
+/* ---------- NATALE: neve, cappello, lucine ---------- */
+const Snow = {
+  f: [], init(){ this.f = []; for (let i=0;i<90;i++) this.f.push(this.mk(true)); },
+  mk(any){ return { x: Math.random()*W, y: any ? Math.random()*H : -10, r: 1.5 + Math.random()*3.5, v: 40 + Math.random()*80, ph: Math.random()*6.3, a: 0.55 + Math.random()*0.4 }; },
+  update(dt){ if (!XMAS) return; if (!this.f.length) this.init();
+    for (const p of this.f){ p.y += p.v*dt; p.ph += dt*1.4; p.x += Math.sin(p.ph)*20*dt; if (p.y > H + 10){ Object.assign(p, this.mk(false)); } } },
+  render(){ if (!XMAS) return; ctx.fillStyle = "#fff";
+    for (const p of this.f){ ctx.globalAlpha = p.a; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); } ctx.globalAlpha = 1; }
+};
+// cappello di Babbo Natale: cx = centro della tesa, y = altezza della tesa, w = larghezza, a = inclinazione
+function drawSantaHat(cx, y, w, a){
+  ctx.save(); ctx.translate(cx, y); ctx.rotate(a || 0);
+  ctx.fillStyle = "#d11f2e"; ctx.strokeStyle = "#5a0d14"; ctx.lineWidth = w*0.04;
+  ctx.beginPath(); ctx.moveTo(-w*0.46, 0); ctx.quadraticCurveTo(-w*0.2, -w*0.75, w*0.34, -w*0.62); ctx.quadraticCurveTo(w*0.5, -w*0.4, w*0.46, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.beginPath(); ctx.moveTo(w*0.1, -w*0.05); ctx.quadraticCurveTo(w*0.3, -w*0.4, w*0.34, -w*0.62); ctx.quadraticCurveTo(w*0.5, -w*0.4, w*0.46, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#c9ccd2"; rrect(-w*0.54, -w*0.11, w*1.08, w*0.22, w*0.11); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(w*0.36, -w*0.62, w*0.13, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+const XLIGHT = ["#ff3b3b","#ffd23b","#3bdc6a","#3bb2ff","#ff7bd5"];
+// lucine colorate appese alla ringhiera (lampeggiano), da (x, y) larga w
+function drawXmasLights(x, y, w, t, seed){
+  const n = Math.max(3, Math.round(w/26)), step = w/n;
+  ctx.strokeStyle = "#1b3a1f"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y);
+  for (let i=0;i<n;i++) ctx.quadraticCurveTo(x + (i+0.5)*step, y + 9, x + (i+1)*step, y);
+  ctx.stroke();
+  for (let i=0;i<n;i++){ const bx = x + (i+0.5)*step, by = y + 6, on = Math.sin(t*3 + i*1.9 + seed) > -0.3, c = XLIGHT[(i + seed) % XLIGHT.length];
+    if (on){ ctx.globalAlpha = 0.35; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bx, by+3, 8, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = on ? c : "#555"; ctx.beginPath(); ctx.ellipse(bx, by+3, 3.2, 4.4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#2a2a2a"; ctx.fillRect(bx-2, by-2, 4, 3); }
+}
+// cumulo di neve lungo un bordo (x, y = filo superiore, w): gobbe fisse in base a seed
+function drawSnowCap(x, y, w, h, seed){
+  ctx.fillStyle = "#fbfdff"; ctx.beginPath(); ctx.moveTo(x, y + h*0.55);
+  for (let i=0, n=Math.max(3, Math.round(w/18)); i<=n; i++){ const px = x + w*i/n, b = 0.25 + 0.75*Math.abs(Math.sin(i*1.7 + seed*2.3)); ctx.lineTo(px, y + h*(1-b)*0.9); }
+  ctx.lineTo(x + w, y + h); ctx.quadraticCurveTo(x + w*0.5, y + h*1.25, x, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(150,180,220,.35)"; ctx.fillRect(x + 2, y + h*0.8, w - 4, h*0.25);
 }
 
 /* ---------- FACCIATA DEL PALAZZO (diversa per ogni città) ---------- */
@@ -2070,6 +2117,9 @@ const Menu = {
     const s = 1.0 + Math.sin(this.t*2.2)*0.03;
     ctx.save(); ctx.translate(360, 200); ctx.rotate(Math.sin(this.t*1.3)*0.02); ctx.scale(s*0.92,s*0.92);
     img("title",-181.5,-129.5,363,259); ctx.restore();
+    if (XMAS){ ctx.save(); ctx.translate(548, 96); ctx.rotate(0.22); ctx.fillStyle = "#c8102e"; rrect(-112, -18, 224, 36, 18); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); fitText(txt("xmas_badge"), 0, 1, 18, 204, "#fff", "center", "#000", 3); ctx.restore();
+      drawSantaHat(232, 104, 92, -0.35); }
     card(110, 362, 500, 112);
     drawTrophy(180, 418, 72, this.t);
     fitText(txt("record_road"), 240, 392, 17, 200, "#aaa", "left");
@@ -2322,7 +2372,9 @@ const Splash = {
     { const bx = 110, by = 1172, bw = 500, bh = 58, pulse = 1 + 0.03*Math.sin(this.t*3);
       ctx.save(); ctx.translate(360, by + bh/2); ctx.scale(pulse, pulse); ctx.translate(-360, -(by + bh/2));
       ctx.fillStyle = YELLOW; rrect(bx, by, bw, bh, 18); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = "#111"; ctx.stroke();
-      fitText("🆕 " + txt("upd_title"), 360, by + bh/2 + 2, 22, bw - 26, "#111"); ctx.restore(); }
+      if (XMAS){ ctx.fillStyle = "#c8102e"; rrect(bx, by, bw, bh, 18); ctx.fill(); ctx.stroke(); drawSantaHat(bx + 18, by + 8, 46, -0.5);
+        fitText(txt("xmas_title"), 360, by + bh/2 + 2, 22, bw - 70, "#fff", "center", "#000", 4); }
+      else fitText("🆕 " + txt("upd_title"), 360, by + bh/2 + 2, 22, bw - 26, "#111"); ctx.restore(); }
     ctx.globalAlpha = 1;
   },
   tap(){ this.go(); }, key(){ this.go(); }
@@ -2716,7 +2768,7 @@ const Music = {
   on:false, next:0, step:0, bpm:112, mode:"game",
   // musica dei menu: groove da cantiere più tranquillo (La- Fa Do Sol)
   menuRoots:[0, 8, 3, 10], menuChords:[[0,3,7],[0,4,7],[0,4,7],[0,4,7]],
-  startMenu(){ if (!actx) return; if (this.on && this.mode==="menu") return; this.mode = "menu"; this.bpm = 100; this.start(); },
+  startMenu(){ if (!actx) return; if (this.on && this.mode==="menu") return; this.mode = "menu"; this.bpm = XMAS ? 116 : 100; this.start(); },
   startGame(){ this.mode = "game"; this.start(); },
   bass:[0,0,7,0, 5,0,7,10, 0,0,7,0, 3,0,5,7],
   start(){ if (!actx) return; this.on = true; this.next = actx.currentTime + 0.05; this.step = 0; },
@@ -2729,12 +2781,29 @@ const Music = {
       if (this.mode === "menu"){ this.menuStep(t, s, Math.floor(this.step/16) % 4, spb); this.next += spb; this.step++; continue; }
       if (s % 4 === 0) this.kick(t);
       if (s % 8 === 4) this.snare(t);
-      if (s % 2 === 1) this.hat(t);
+      if (s % 2 === 1){ if (XMAS) this.noise(t, 0.05, 9000, 0.14, "highpass"); else this.hat(t); }
       if (s % 2 === 0) this.bassNote(t, 55 * Math.pow(2, this.bass[s]/12), spb*1.8);
       this.next += spb; this.step++;
     }
   },
+  // ritornello di Jingle Bells: [semitoni da Do5, durata in sedicesimi]; 8 battute A + 8 battute B
+  jbA: [[4,4],[4,4],[4,8], [4,4],[4,4],[4,8], [4,4],[7,4],[0,6],[2,2], [4,16], [5,4],[5,4],[5,6],[5,2], [5,4],[4,4],[4,4],[4,2],[4,2], [4,4],[2,4],[2,4],[4,4], [2,8],[7,8]],
+  jbB: [[4,4],[4,4],[4,8], [4,4],[4,4],[4,8], [4,4],[7,4],[0,6],[2,2], [4,16], [5,4],[5,4],[5,6],[5,2], [5,4],[4,4],[4,4],[4,2],[4,2], [7,4],[7,4],[5,4],[2,4], [0,16]],
+  jbBass: [0,0,0,0, 5,0,7,7, 0,0,0,0, 5,0,7,0],   // Do Do Do Do Fa Do Sol Sol | ... Sol Do
+  xmasSeq(){ if (this._jb) return this._jb; const ev = {}; let p = 0;
+    for (const [n, d] of this.jbA.concat(this.jbB)){ ev[p] = [n, d]; p += d; } return (this._jb = { ev, len: p }); },
+  bell(t, f, dur){ for (const [m, v] of [[1, 0.09], [2, 0.03], [3.01, 0.015]]){ const o = actx.createOscillator(), g = actx.createGain();
+    o.type = m === 1 ? "triangle" : "sine"; o.frequency.value = f*m; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + Math.max(0.25, dur)); o.connect(g); g.connect(this.out()); o.start(t); o.stop(t + Math.max(0.25, dur) + 0.05); } },
+  xmasStep(t, spb){
+    const sq = this.xmasSeq(), p = this.step % sq.len, bar = Math.floor(p/16), s = p % 16, e = sq.ev[p];
+    if (e) this.bell(t, 523.25 * Math.pow(2, e[0]/12), e[1]*spb*0.9);
+    if (s % 2 === 0) this.noise(t, 0.05, 9000, s % 4 === 0 ? 0.12 : 0.07, "highpass");   // sonagliera
+    if (s === 0 || s === 8) this.bassNote(t, 65.41 * Math.pow(2, this.jbBass[bar]/12), spb*6);
+    if (s === 4 || s === 12) this.bassNote(t, 65.41 * Math.pow(2, (this.jbBass[bar] + 7)/12), spb*3);
+  },
   menuStep(t, s, bar, spb){
+    if (XMAS){ this.xmasStep(t, spb); return; }
     const root = 55 * Math.pow(2, this.menuRoots[bar]/12);
     if (s === 0 || s === 10) this.kick(t);
     if (s === 4 || s === 12) this.noise(t, 0.12, 1600, 0.28, "bandpass");
@@ -2935,7 +3004,8 @@ const ITEMS = {
   hammer: { icon:"🔨", col:"#ff9800" },     // martello turbo: 2 piani a colpo per 5 s
   tnt:    { icon:"🧨", col:"#ff5722" },     // fa saltare 5 piani da sola
   gold:   { icon:"",   col:"#ffd54f" },     // mattone d'oro: +50
-  life:   { icon:"❤️", col:"#ff4d6d" },     // vita extra: al prossimo errore si riparte da lì (max 3)
+  life:   { icon:"❤️", col:"#ff4d6d" },
+  gift:   { icon:"🎁", col:"#ff3b3b" },     // Natale: dentro c'è un bonus a sorpresa     // vita extra: al prossimo errore si riparte da lì (max 3)
 };
 function drawItem(type, x, y, t){
   const it = ITEMS[type], bob = Math.sin(t*4)*4;
@@ -3301,6 +3371,7 @@ const Game = {
   pickItem(){ const R = this.rand || Math.random, pool = [["time",30],["helmet",17],["star",16],["coffee",12],["hammer",12],["tnt",8]];
     if (this.score >= 30) pool.push(["gold",5]);
     if (this.score >= 60 && (this.lives|0) < 3) pool.push(["life",6]);
+    if (XMAS) pool.push(["gift",10]);
     let x = R() * pool.reduce((a,p)=>a+p[1], 0); for (const [k,w] of pool){ if ((x -= w) < 0) return k; } return "time"; },
   start(){ if (!this.started){ this.started = true; Music.startGame(); } },
   setPause(p){
@@ -3401,6 +3472,9 @@ const Game = {
     }
   },
   collect(type, r){
+    if (type === "gift"){   // regalo di Natale: un bonus a caso
+      const inside = ["time","star","coffee","hammer","tnt","gold"].concat((this.lives|0) < 3 ? ["life"] : []);
+      floatText(txt("it_gift"), 360, 330, 40, "#ff3b3b", 1.2); type = inside[Math.floor(Math.random()*inside.length)]; }
     const it = ITEMS[type];
     if (type === "time") this.energy = 1;
     if (type === "helmet") this.shield = true;
@@ -3620,6 +3694,10 @@ const Game = {
       if (mix < 1) ctx.drawImage(floorFor(this.prevLevel, this.prevTheme, v), BUILD_X, y, BUILD_W, FLOOR_H);
       ctx.globalAlpha = mix; ctx.drawImage(floorFor(this.level, this.level % THEMES.length, v), BUILD_X, y, BUILD_W, FLOOR_H); ctx.globalAlpha = 1;
     }
+    if (XMAS) for (let k=-1;k<8;k++) drawSnowCap(BUILD_X - 6, GROUND_Y - k*FLOOR_H + sh - 11, BUILD_W + 12, 16, this.floorsDown + k);   // neve sui cornicioni, sopra tutti i piani
+    if (XMAS){ ctx.fillStyle = "#f4f8ff"; ctx.beginPath(); ctx.moveTo(0, GROUND_Y + 4);
+      for (let x=0; x<=W; x+=40) ctx.quadraticCurveTo(x + 20, GROUND_Y - 10 - 6*Math.sin(x*0.07), x + 40, GROUND_Y + 2);
+      ctx.lineTo(W, GROUND_Y + 14); ctx.lineTo(0, GROUND_Y + 14); ctx.closePath(); ctx.fill(); }
     // B.9.12b: contorno scuro del palazzo, come i balconi (bordo + ombra interna)
     ctx.fillStyle = "#1c130b"; ctx.fillRect(BUILD_X - 4, -30, 5, GROUND_Y + FLOOR_H + 30); ctx.fillRect(BUILD_X + BUILD_W - 1, -30, 5, GROUND_Y + FLOOR_H + 30);
     { const gi = ctx.createLinearGradient(BUILD_X, 0, BUILD_X + 22, 0); gi.addColorStop(0, "rgba(0,0,0,.28)"); gi.addColorStop(1, "rgba(0,0,0,0)");
@@ -3698,7 +3776,8 @@ const Game = {
     // operatore
     const op = IMG["op"+OPS[operator]];
     if (ok(op)){ ctx.save(); ctx.beginPath(); ctx.arc(62, 88, 44, 0, Math.PI*2); ctx.fillStyle=YELLOW; ctx.fill();
-      ctx.beginPath(); ctx.arc(62, 88, 39, 0, Math.PI*2); ctx.clip(); img("op"+OPS[operator], 23, 49, 78, 78); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(62, 88, 39, 0, Math.PI*2); ctx.clip(); img("op"+OPS[operator], 23, 49, 78, 78); ctx.restore();
+      if (XMAS) drawSantaHat(60, 56, 70, -0.18); }
     drawTrophy(620, 86, 54, this.t); text(String(Math.max(this.recGet(), this.score)), 676, 88, 30, "#fff", "center", "#000", 7);
     this.pauseBtn.render();
 
@@ -3808,6 +3887,7 @@ cv.addEventListener("pointerdown", e=>{
   e.preventDefault(); initAudio(); if (scene !== Game) Music.startMenu();
   // la pagina gira dentro un riquadro: senza focus la tastiera non arriva
   try{ window.focus(); cv.focus({preventScroll:true}); }catch(_){}
+  if (!scene) return;   // immagini ancora in caricamento
   const p = toLogical(e);
   pointer = {x:p.x, y:p.y, mouse: e.pointerType==="mouse"};
   if (LangUI.on() && LangUI.down(p.x, p.y)) return;   // bandierina della lingua
@@ -3816,8 +3896,9 @@ cv.addEventListener("pointerdown", e=>{
   if (scene.down) scene.down(p.x,p.y);
   if (scene.tap) scene.tap(p.x,p.y);
 });
-cv.addEventListener("pointerup", e=>{ const p = toLogical(e); if (scene.up) scene.up(p.x,p.y); });
+cv.addEventListener("pointerup", e=>{ if (!scene) return; const p = toLogical(e); if (scene.up) scene.up(p.x,p.y); });
 cv.addEventListener("pointermove", e=>{
+  if (!scene) return;
   const p = toLogical(e);
   if (scene.move && e.buttons) scene.move(p.x, p.y);   // trascinamento (liste che scorrono)
   pointer = {x:p.x, y:p.y, mouse: e.pointerType==="mouse"};
@@ -3826,7 +3907,7 @@ cv.addEventListener("pointermove", e=>{
 });
 cv.addEventListener("pointerleave", ()=>{ pointer.x = pointer.y = -1; });
 cv.addEventListener("contextmenu", e=>e.preventDefault());
-cv.addEventListener("wheel", e=>{ if (scene.wheel){ e.preventDefault(); scene.wheel(e.deltaY); } }, { passive: false });
+cv.addEventListener("wheel", e=>{ if (scene && scene.wheel){ e.preventDefault(); scene.wheel(e.deltaY); } }, { passive: false });
 addEventListener("keydown", e=>{
   if (e.repeat) return;
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
@@ -3845,11 +3926,12 @@ addEventListener("keydown", e=>{
 let last = performance.now();
 function frame(now){
   const dt = Math.min(0.05, (now - last)/1000); last = now;
-  scene.update(dt); LangUI.update(dt); Medals.update(dt);
+  scene.update(dt); LangUI.update(dt); Medals.update(dt); Snow.update(dt);
   if (scene !== Game) Music.tick();
   ctx.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   scene.render();
+  Snow.render();
   if (LangUI.on()) LangUI.render();
   Medals.render();
   // contatore dei giocatori collegati: solo il numero, piccolo, nell'angolo in alto a destra
