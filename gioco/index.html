@@ -35,7 +35,7 @@
    ZA DEMOLITION — versione web (porting dal progetto GDevelop r.00)
    Risoluzione logica 720x1280 (verticale), scalata alla finestra.
    ===================================================================== */
-const VERSION = "Ver. B.10.1 web";
+const VERSION = "Ver. B.10.2 web";
 const W = 720, H = 1280;
 const FONT = '"Arial Black","Segoe UI Black","Helvetica Neue",Impact,sans-serif';
 const YELLOW = "#FFE600";
@@ -49,7 +49,10 @@ const BALC_W = 144, BALC_H = 58;
 const GROUND_Y = 1100;
 // ---------- EDIZIONE DI NATALE (B.10.0): attiva da sola dal 1° dicembre al 6 gennaio; ?natale=1 la forza, ?natale=0 la spegne
 const XMAS = (()=>{ try{ const q = new URLSearchParams(location.search).get("natale"); if (q === "1") return true; if (q === "0") return false; }catch(e){}
-  const d = new Date(), m = d.getMonth() + 1, g = d.getDate(); return m === 12 || (m === 1 && g <= 6); })();         // base dell'escavatore
+  const d = new Date(), m = d.getMonth() + 1, g = d.getDate(); return m === 12 || (m === 1 && g <= 6); })();
+// sfida di Natale (B.10.2): un solo palazzo uguale per tutti per tutta la stagione (fino al 6 gennaio), a Bolzano, classifica "xAAAA"
+const XMAS_KEY = (()=>{ const d = new Date(); return "x" + (d.getMonth() === 11 ? d.getFullYear() : d.getFullYear() - 1); })();
+const XMAS_CITY = 2;   // Bolzano, con i mercatini di Natale         // base dell'escavatore
 const ROW_MIN = 1000, ROW_MAX = 1100; // fascia "alla quota dell'escavatore"
 const PLAYER_LEFT_X = -67;     // bordo sinistro escavatore a sinistra
 const PLAYER_RIGHT_X = 772;    // bordo destro escavatore a destra
@@ -234,6 +237,10 @@ const I18N = {
   daily_sub:    ["oggi a {0} · stesso palazzo per tutti","today in {0} · same building for everyone","heute in {0} · gleiches Gebäude für alle","aujourd'hui à {0} · même immeuble pour tous","hoy en {0} · mismo edificio para todos"],
   daily_row:    ["Sfida del giorno n° {0} · {1}","Daily challenge #{0} · {1}","Tages-Challenge Nr. {0} · {1}","Défi du jour n° {0} · {1}","Reto del día n.º {0} · {1}"],
   today:        ["OGGI","TODAY","HEUTE","AUJOURD'HUI","HOY"],
+  xmas_ch:      ["SFIDA DI NATALE","CHRISTMAS CHALLENGE","WEIHNACHTS-CHALLENGE","DÉFI DE NOËL","RETO DE NAVIDAD"],
+  xmas_short:   ["NATALE","XMAS","WEIHNACHT","NOËL","NAVIDAD"],
+  xmas_sub:     ["fino al 6 gennaio a {0} · stesso palazzo per tutti","until 6 January in {0} · same building for everyone","bis 6. Januar in {0} · gleiches Gebäude für alle","jusqu'au 6 janvier à {0} · même immeuble pour tous","hasta el 6 de enero en {0} · mismo edificio para todos"],
+  floors_xmas:  ["PIANI DEMOLITI · SFIDA DI NATALE","FLOORS DEMOLISHED · CHRISTMAS","ABGERISSENE ETAGEN · WEIHNACHTEN","ÉTAGES DÉMOLIS · DÉFI DE NOËL","PISOS DEMOLIDOS · RETO DE NAVIDAD"],
   daily_short:  ["SFIDA","DAILY","CHALLENGE","DÉFI","RETO"],
   floors_daily: ["PIANI DEMOLITI · SFIDA DEL GIORNO","FLOORS DEMOLISHED · DAILY","ABGERISSENE ETAGEN · CHALLENGE","ÉTAGES DÉMOLIS · DÉFI DU JOUR","PISOS DEMOLIDOS · RETO DEL DÍA"],
   medals:       ["MEDAGLIE","MEDALS","MEDAILLEN","MÉDAILLES","MEDALLAS"],
@@ -2061,8 +2068,15 @@ const Menu = {
     this.buttons = [
       new Button(110, 488, 500, 66, (x,y,w,h)=>banner(x,y,w,h,"ROADMAP"), ()=>{ gameMode="road"; store.set("mode",gameMode); go(Game); }, 10),
       new Button(110, 562, 500, 66, (x,y,w,h)=>banner(x,y,w,h,txt("single_game"),true), ()=>go(CityPick), 10),
+      ...(XMAS ? [
+      new Button(110, 636, 245, 66, (x,y,w,h)=>{ banner(x,y,w,h,"📅 " + txt("daily_short"));
+        const dr = DailyRec.get(); if (dr > 0){ ctx.fillStyle = "#111"; rrect(x+w-64, y-12, 68, 28, 10); ctx.fill(); text("★ " + dr, x+w-30, y+2, 15, YELLOW); } }, ()=>startDaily(), 10),
+      new Button(365, 636, 245, 66, (x,y,w,h)=>{ ctx.fillStyle = "#c8102e"; rrect(x,y,w,h,14); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.stroke();
+        fitText("🎄 " + txt("xmas_ch"), x+w/2, y+h/2+2, 22, w-20, "#fff", "center", "#000", 4);
+        const xr = rec[XMAS_KEY] || 0; if (xr > 0){ ctx.fillStyle = "#111"; rrect(x+w-64, y-12, 68, 28, 10); ctx.fill(); text("★ " + xr, x+w-30, y+2, 15, YELLOW); } }, ()=>startXmas(), 10),
+      ] : [
       new Button(110, 636, 500, 66, (x,y,w,h)=>{ banner(x,y,w,h,"📅 " + txt("daily"));
-        const dr = DailyRec.get(); if (dr > 0){ ctx.fillStyle = "#111"; rrect(x+w-74, y-12, 78, 30, 10); ctx.fill(); text("★ " + dr, x+w-35, y+3, 16, YELLOW); } }, ()=>startDaily(), 10),
+        const dr = DailyRec.get(); if (dr > 0){ ctx.fillStyle = "#111"; rrect(x+w-74, y-12, 78, 30, 10); ctx.fill(); text("★ " + dr, x+w-35, y+3, 16, YELLOW); } }, ()=>startDaily(), 10) ]),
       new Button(110, 716, 500, 96, (x,y,w,h)=>{
         card(x,y,w,h);
         ctx.save(); ctx.beginPath(); ctx.arc(x+56, y+h/2, 38, 0, Math.PI*2); ctx.fillStyle=YELLOW; ctx.fill();
@@ -2633,7 +2647,8 @@ const Ranking = {
     this.buttons = [
       new Button(24, 24, 150, 64, (x,y,w,h)=>{ ctx.fillStyle="rgba(0,0,0,.6)"; rrect(x,y,w,h,16); ctx.fill();
         ctx.lineWidth=3; ctx.strokeStyle="rgba(255,230,0,.8)"; ctx.stroke(); text("◀ " + txt("menu"), x+w/2, y+h/2+2, 22, "#fff"); }, ()=>go(Menu), 8),
-      muteBtn(), mtab("ROADMAP", "road", 30, 214), mtab(txt("per_city"), "single", 253, 214), mtab(txt("today"), "daily", 476, 214), carrow(-1, 30), clabel, carrow(1, 626), tab(txt("all_time"), "all", 125), tab(txt("week"), "week", 365),
+      muteBtn(), ...(XMAS ? [mtab("ROADMAP", "road", 30, 160), mtab(txt("per_city"), "single", 196, 160), mtab(txt("today"), "daily", 362, 160), mtab("🎄 " + txt("xmas_short"), "xmas", 528, 162)]
+        : [mtab("ROADMAP", "road", 30, 214), mtab(txt("per_city"), "single", 253, 214), mtab(txt("today"), "daily", 476, 214)]), carrow(-1, 30), clabel, carrow(1, 626), tab(txt("all_time"), "all", 125), tab(txt("week"), "week", 365),
       new Button(40, 1036, 300, 56, (x,y,w,h)=>{ ctx.fillStyle="rgba(255,255,255,.1)"; rrect(x,y,w,h,14); ctx.fill();
         fitText(Net.name ? "✎ " + Net.name : txt("choose_name"), x+w/2, y+h/2+2, 20, w-20, Net.name ? "#fff" : YELLOW); }, ()=>this.askName(), 6),
       new Button(380, 1036, 300, 56, (x,y,w,h)=>{ ctx.fillStyle="rgba(255,255,255,.1)"; rrect(x,y,w,h,14); ctx.fill();
@@ -2643,8 +2658,8 @@ const Ranking = {
     ];
   },
   // OGGI: "TUTTE LE PARTITE" (period all → modalità server 'today', qualsiasi partita di oggi) oppure "SFIDA DEL GIORNO" (period week → dAAAAMMGG)
-  boardKey(){ return this.mode === "single" ? "s" + this.city : (this.mode === "daily" ? (this.period === "week" ? "d" + dailyKey() : "today") : "road"); },
-  play(){ if (this.mode === "daily"){ if (this.period === "week") startDaily(); else go(Game); return; } if (this.mode === "single"){ if (this.city <= maxLevel){ singleCity = this.city; gameMode = "single"; store.set("scity", singleCity); store.set("mode", gameMode); go(Game); } else go(CityPick); } else { gameMode = "road"; store.set("mode",gameMode); go(Game); } },
+  boardKey(){ return this.mode === "xmas" ? XMAS_KEY : this.mode === "single" ? "s" + this.city : (this.mode === "daily" ? (this.period === "week" ? "d" + dailyKey() : "today") : "road"); },
+  play(){ if (this.mode === "xmas"){ startXmas(); return; } if (this.mode === "daily"){ if (this.period === "week") startDaily(); else go(Game); return; } if (this.mode === "single"){ if (this.city <= maxLevel){ singleCity = this.city; gameMode = "single"; store.set("scity", singleCity); store.set("mode", gameMode); go(Game); } else go(CityPick); } else { gameMode = "road"; store.set("mode",gameMode); go(Game); } },
   async load(){
     this.rows = null; this.err = ""; this.sc = null;
     if (!Net.enabled()){ this.err = "err_offline"; return; }
@@ -2681,6 +2696,7 @@ const Ranking = {
     drawTrophy(150, 108, 56, this.t); drawTrophy(570, 108, 56, this.t+1.5);
     fitText(txt("ranking"), 360, 110, 48, 330, YELLOW, "center", "#000", 8);
     if (this.mode === "road") text(txt("road_rank_sub", LEVEL_EVERY), 360, 244, 17, "#bbb");
+    if (this.mode === "xmas") fitText("🎄 " + txt("xmas_ch") + " · " + txt("xmas_sub", CITIES[XMAS_CITY]), 360, 244, 17, 660, "#ff6b6b");
     if (this.mode === "daily"){ if (this.period === "week") fitText("📅 " + txt("daily_row", dailyNum(), dailyDate()) + " · " + txt("daily_sub", CITIES[dailyCity()]), 360, 244, 17, 660, YELLOW);
       else fitText(dailyDate() + " · " + txt("today_sub"), 360, 244, 17, 660, YELLOW); }
     // intestazione colonne
@@ -2707,7 +2723,7 @@ const Ranking = {
         const rm = r.mode || (this.mode === "daily" ? "d" : "");
         if (this.mode === "daily"){ const a = ex + " · " + cityName(r.city) + " · "; text(a, 132, y+34, 13, "#aaa", "left");
           ctx.font = "900 13px " + FONT; const ax = 132 + ctx.measureText(a).width;
-          const tag = rm[0] === "d" ? "📅 " + txt("daily_row", dailyNum(), dailyDate()) : (rm === "road" ? "ROADMAP" : txt("single_game"));
+          const tag = rm[0] === "x" ? "🎄 " + txt("xmas_ch") : rm[0] === "d" ? "📅 " + txt("daily_row", dailyNum(), dailyDate()) : (rm === "road" ? "ROADMAP" : txt("single_game"));
           fitText(tag, ax, y+34, 13, 520 - ax, rm[0] === "d" ? YELLOW : "#7fd0ff", "left"); }
         else text(ex + " · " + cityName(r.city), 132, y+34, 13, "#aaa", "left");
         text(String(r.floors), 560, y+24, 24, YELLOW);
@@ -2853,6 +2869,7 @@ function seededRand(str){ let h = 1779033703; for (const ch of str) { h = Math.i
 const DailyRec = { get(){ const d = store.get("dailyRec", null); return d && d.key === dailyKey() ? d.best|0 : 0; },
   set(v){ store.set("dailyRec", { key: dailyKey(), best: v|0 }); } };
 function startDaily(){ gameMode = "daily"; go(Game); }
+function startXmas(){ gameMode = "xmas"; go(Game); }
 
 /* ---------- MEDAGLIE ---------- */
 const MEDALS = [
@@ -3311,9 +3328,9 @@ const Game = {
     this.combo = 0; this.bestCombo = 0; this.lastChop = -9; this.t = 0;
     this.mode = gameMode; if (this.mode === "single" && singleCity > maxLevel) singleCity = 0;
     // sfida del giorno: città del giorno e palazzo generato sempre uguale per tutti
-    this.rand = this.mode === "daily" ? seededRand("za-" + dailyKey()) : Math.random;
+    this.rand = this.mode === "daily" ? seededRand("za-" + dailyKey()) : this.mode === "xmas" ? seededRand("za-" + XMAS_KEY) : Math.random;
     this.coffee = 0; this.turbo = 0; this.tnt = null; this.ev = null; this.evNext = 14 + Math.random()*10; this.beamsBroken = 0;
-    const lv0 = this.mode === "single" ? singleCity : (this.mode === "daily" ? dailyCity() : 0);
+    const lv0 = this.mode === "single" ? singleCity : (this.mode === "daily" ? dailyCity() : this.mode === "xmas" ? XMAS_CITY : 0);
     this.level = lv0; this.prevLevel = lv0; this.levelBanner = 0; this.floorsDown = 0; this.transit = null; this.themeMix = 0; this.prevTheme = lv0 % THEMES.length;
     this.shield = false; this.x2 = 0; this.flash = 0; this.slide = 1; this.slideFrom = 0;
     this.chunks = []; floats.length = 0; mist.length = 0;
@@ -3510,10 +3527,10 @@ const Game = {
       if (lv >= CITIES.length - 1) Medals.award("roma");
       this.energy = Math.max(this.energy, 0.85); sfx.record(); }
   },
-  recKey(){ return this.mode === "single" ? "s" + this.level : (this.mode === "daily" ? "d" + dailyKey() : "road"); },
+  recKey(){ return this.mode === "xmas" ? XMAS_KEY : this.mode === "single" ? "s" + this.level : (this.mode === "daily" ? "d" + dailyKey() : "road"); },
   recGet(){ return this.mode === "daily" ? DailyRec.get() : (rec[this.recKey()] || 0); },
   shareInfo(){ return { score: this.score, level: this.level, city: cityName(this.level), op: OPS[operator], player: Net.name,
-    mode: this.mode === "road" ? "ROADMAP" : txt(this.mode === "daily" ? "daily" : "single_game") }; },
+    mode: this.mode === "road" ? "ROADMAP" : txt(this.mode === "daily" ? "daily" : this.mode === "xmas" ? "xmas_ch" : "single_game") }; },
   beamRow(){ return this.rows.find(r => r.beam && r.y >= ROW_MIN && r.y <= ROW_MAX); },
 
   // vita extra: invece di perdere si riparte da qui (barra piena, ostacoli davanti tolti)
@@ -3771,7 +3788,7 @@ const Game = {
     if (lapN > 1) text(txt("lap", lapN), 62, 204, 13, YELLOW, "center", "#000", 4);
     if (this.mode === "road"){ const left = LEVEL_EVERY - (this.score % LEVEL_EVERY);
       fitText(txt("next_city", left), 62, 184, 13, 124, "#fff", "center", "#000", 4); }
-    else text(txt(this.mode === "daily" ? "daily_short" : "single_short"), 62, 184, 13, "#fff", "center", "#000", 4);
+    else text(txt(this.mode === "daily" ? "daily_short" : this.mode === "xmas" ? "xmas_short" : "single_short"), 62, 184, 13, "#fff", "center", "#000", 4);
     if (this.lives > 0) text("❤️".repeat(this.lives), 62, lapN > 1 ? 232 : 214, 22, "#ff4d6d", "center");
     // operatore
     const op = IMG["op"+OPS[operator]];
@@ -3844,7 +3861,7 @@ const Game = {
       const ttl = txt("over_" + this.reason), sub = txt("sub_" + this.reason);
       fitText(ttl, 360, py+70, this.reason==="crush"?64:50, 560, YELLOW, "center", "#000", 8);
       fitText(sub, 360, py+122, 22, 560, "#ddd");
-      fitText(txt(this.mode === "single" ? "floors_single" : this.mode === "daily" ? "floors_daily" : "floors_road"), 360, py+178, 26, 560, "#aaa");
+      fitText(txt(this.mode === "single" ? "floors_single" : this.mode === "daily" ? "floors_daily" : this.mode === "xmas" ? "floors_xmas" : "floors_road"), 360, py+178, 26, 560, "#aaa");
       text(String(this.score), 360, py+262, 120, "#fff", "center", "#000", 10);
       if (this.newRecord){ drawTrophy(150, py+262, 110, this.overT); drawTrophy(570, py+262, 110, this.overT+1.5);
         if (Math.floor(this.overT*3)%2===0) fitText(txt("new_record"), 360, py+352, 36, 540, YELLOW); }
