@@ -35,7 +35,7 @@
    ZA DEMOLITION — versione web (porting dal progetto GDevelop r.00)
    Risoluzione logica 720x1280 (verticale), scalata alla finestra.
    ===================================================================== */
-const VERSION = "Ver. B.10.2 web";
+const VERSION = "Ver. B.10.3 web";
 const W = 720, H = 1280;
 const FONT = '"Arial Black","Segoe UI Black","Helvetica Neue",Impact,sans-serif';
 const YELLOW = "#FFE600";
@@ -284,6 +284,7 @@ const I18N = {
   back_menu:    ["TORNA AL MENU","BACK TO MENU","ZURÜCK ZUM MENÜ","RETOUR AU MENU","VOLVER AL MENÚ"],
   restart:      ["RICOMINCIA","RESTART","NEU STARTEN","RECOMMENCER","REINICIAR"],
   play_zsr:     ["🏎️ GIOCA A ZA STREET RACERS","🏎️ PLAY ZA STREET RACERS","🏎️ SPIELE ZA STREET RACERS","🏎️ JOUE À ZA STREET RACERS","🏎️ JUEGA A ZA STREET RACERS"],
+  xmas_share_text:["🎄 SFIDA DI NATALE su ZA DEMOLITION! Demolisci il palazzo di Bolzano: stesso palazzo per tutti, fino al 6 gennaio. Quanti piani fai? Si gioca gratis qui:","🎄 CHRISTMAS CHALLENGE on ZA DEMOLITION! Demolish the Bolzano building: same building for everyone, until 6 January. How many floors can you do? Play free here:","🎄 WEIHNACHTS-CHALLENGE bei ZA DEMOLITION! Reiß das Gebäude in Bozen ab: gleiches Gebäude für alle, bis 6. Januar. Wie viele Etagen schaffst du? Kostenlos spielen:","🎄 DÉFI DE NOËL sur ZA DEMOLITION ! Démolis l'immeuble de Bolzano : le même pour tous, jusqu'au 6 janvier. Combien d'étages ? Joue gratuitement ici :","🎄 ¡RETO DE NAVIDAD en ZA DEMOLITION! Derriba el edificio de Bolzano: el mismo para todos, hasta el 6 de enero. ¿Cuántos pisos haces? Juega gratis aquí:"],
   share_game:   ["CONDIVIDI IL GIOCO","SHARE THE GAME","SPIEL TEILEN","PARTAGER LE JEU","COMPARTIR EL JUEGO"],
   share_game_sub:["invita amici e colleghi","invite friends and colleagues","lade Freunde und Kollegen ein","invite amis et collègues","invita a amigos y compañeros"],
   share_game_text:["Prova ZA DEMOLITION: demolisci palazzi con l'escavatore in 20 città italiane, dalla Roadmap alla sfida del giorno! Si gioca gratis qui:","Try ZA DEMOLITION: demolish buildings with an excavator in 20 Italian cities, from the Roadmap to the daily challenge! Play free here:","Probier ZA DEMOLITION: reiß mit dem Bagger Gebäude in 20 italienischen Städten ab, von der Roadmap bis zur Tages-Challenge! Kostenlos spielen:","Essaie ZA DEMOLITION : démolis des immeubles à la pelleteuse dans 20 villes italiennes, de la Roadmap au défi du jour ! Joue gratuitement ici :","Prueba ZA DEMOLITION: derriba edificios con la excavadora en 20 ciudades italianas, ¡de la Roadmap al reto del día! Juega gratis aquí:"],
@@ -2990,7 +2991,13 @@ function promoCard(g){
 }
 async function shareGame(){
   Medals.award("share");
-  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350; promoCard(c.getContext("2d"));
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  if (XMAS){   // a Natale si condivide la locandina della sfida di Natale (img/share_xmas.jpg)
+    try{ const im = await new Promise((ok, ko)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ko; i.src = "img/share_xmas.jpg"; });
+      c.getContext("2d").drawImage(im, 0, 0, 1080, 1350);
+      await shareCanvas(c, txt("xmas_share_text") + "\n👉 " + SHARE_URL, "za-demolition-sfida-di-natale.png"); return; } catch(e){}
+  }
+  promoCard(c.getContext("2d"));
   await shareCanvas(c, txt("share_game_text") + "\n👉 " + SHARE_URL, "za-demolition-gioco.png");
 }
 async function shareResult(info){
