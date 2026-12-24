@@ -52,6 +52,7 @@ def build(W,H,out):
             if d.textlength(t,font=ft)<=maxw: return ft
             size-=2
         return ImageFont.truetype(f,size)
+    ctext("Buon Natale e Buone Feste!", ry-62, fit("Buon Natale e Buone Feste!",F9,72,W-110), (255,214,64), 7, (90,5,15), 2)
     ctext("SFIDA DI NATALE", ry+rh/2+4, fit("SFIDA DI NATALE",F9,92,rw-230), (255,255,255), 5, (90,5,15), 2)
     ctext("Demolisci il palazzo di Bolzano", ry+rh+62, fit("Demolisci il palazzo di Bolzano",F9,52,W-120), (255,255,255), 5)
     ctext("stesso palazzo per tutti · fino al 6 gennaio", ry+rh+122, fit("stesso palazzo per tutti · fino al 6 gennaio",F8,36,W-140), (255,220,90), 4)
